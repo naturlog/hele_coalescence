@@ -4,57 +4,32 @@ using .hele,  .hele_fast , Plots, JLD2, BenchmarkTools, CurveFit
 
 
 
-rb = 1e-1;
-x0,y0=hele_fast.hopper_init(rb);
+r0 = 1e-4; #initial value of r0
+x0,y0=hele_fast.hopper_init(r0);
 κ,nx,ny= hele.curv_normal(x0,y0);
 x0,y0 = hele.regrid(x0,y0,κ)
-state0 = hele_fast.state(x0,y0,0.0,0.0);
+state0 = hele_fast.state(x0,y0,0.0,0.0); #initial state
 data = [state0];
-dt=1e-12*rb^2;
-res=1e-3;
+dt=1e-12*rb^2; #initial time step - it will be adapted by the code
+res=1e-3; #resolution
 
 
-@time dt = hele_fast.chunk!(data,5,100,dt,res)
+#run 5 chunks each containing 100 steps at resolutionres
+@time dt = hele_fast.chunk!(data,5,100,dt,res) #must output dt for adaptation of it
 
+#see how much r_0 has increased from the initial value
 data[end].x[1]/data[1].x[1], length(data[end].x)
 
+#plot the tip region and the entire plot
 hele_fast.tip_plot(data[end].x,data[end].y)
 hele.drop_plot(data[end].x,data[end].y)
 
 
-
-#@save "rb_1e_6.JLD2" data
-
-rbs = [data[i].x[1] for i in 5:length(data)]
-times = [data[i].t for i in 5:length(data)]
-rdot = [ (rbs[i+1]-rbs[i])/(times[i+1]-times[i]) for i in 1:length(rbs)-1 ];
-R0c = 2.35;
-
-plot(rbs[sdex:end], (3/13)*(R0c^(3/13)) .* rbs[sdex:end] .^ (-10/3),lw=:3,linecolor=:black,label="Theory")
-scatter!(rbs[sdex:2:end-1],rdot[sdex:2:end-1],yaxis=:log,xaxis=:log,ylabel=L"\dot{r}_0",xlabel=L"r_0",ms=:4,markercolor=:red,markerstrokecolor=:red,markerstrokewidth=:0,label="Simulation",legendposition=:topright)
-savefig("r0_rdot.pdf")
-
-plot(ti[sdex:end], (3/13)*(R0c^(3/13)) .* rbs[sdex:end] .^ (-10/13),lw=:3,linecolor=:black,label="Theory")
-scatter(times[sdex:2:end],rdot[sdex:2:end],yaxis=:log,xaxis=:log,ylabel=L"r_0",xlabel=L"t",ms=:4,markercolor=:red,markerstrokecolor=:red,markerstrokewidth=:0,label="Simulation",legendposition=:topright)
-savefig("r0_rdot.pdf")
-
-power_fit(times[sdex:fdex],rdot[sdex:fdex])
+#save the data as a JLD2
+#@save "coal_data.JLD2" data
 
 
-
-sdex = findfirst(x->x>2e-5,rbs)
-fdex = findfirst(x->x>5e-3,rbs)
-fit_p = power_fit(times[sdex:fdex],rbs[sdex:fdex])
-plot(times[sdex:end],2.35 .* times[sdex:end] .^ (3/13),lw=:3,linecolor=:black,label="Theory")
-scatter!(times[sdex:2:end],rbs[sdex:2:end],yaxis=:log,xaxis=:log,ylabel=L"r_0",xlabel=L"t",ms=:4,markercolor=:red,markerstrokecolor=:red,markerstrokewidth=:0,label="Simulation",legendposition=:topleft)
-savefig("r0_scaling_2.pdf")
-
-3/13
-
-rbs[sdex+70]
-
-
-
+#make an animation
 anim = @animate for i in 1:length(data)
     hele.drop_plot(data[i].x,data[i].y)
     end 
